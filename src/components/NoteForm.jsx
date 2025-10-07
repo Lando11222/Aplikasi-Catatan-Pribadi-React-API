@@ -1,4 +1,17 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
+import { addNote } from "../utils/network-data";
+import { LanguageContext } from "../contexts/LanguageContext";
+
+function NoteFormWrapper(props) {
+  const navigate = useNavigate();
+
+  const navigateToHome = () => {
+    navigate("/");
+  };
+
+  return <NoteForm {...props} navigateToHome={navigateToHome} />;
+}
 
 class NoteForm extends React.Component {
   constructor(props) {
@@ -6,46 +19,76 @@ class NoteForm extends React.Component {
     this.state = {
       title: "",
       body: "",
+      submitting: false,
     };
+
+    this.onInputHandler = this.onInputHandler.bind(this);
   }
 
   handleChangeTitle = (e) => {
     this.setState({ title: e.target.value });
   };
 
-  handleChangeBody = (e) => {
-    this.setState({ body: e.target.value });
-  };
+  onInputHandler(event) {
+    this.setState({ body: event.target.innerHTML });
+  }
 
-  handleSubmit = (e) => {
+  handleSubmit = async (e) => {
     e.preventDefault();
     const { title, body } = this.state;
-
-    //jangan kirim jika title dan body kosong
     if (!title && !body) return;
 
-    //panggil fungsi onAddNote dari parent
-    this.props.onAddNote({ title, body });
+    this.setState({ submitting: true });
 
-    //reset form
-    this.setState({ title: "", body: "" });
+    try {
+      await addNote({ title, body }); 
+      if (this.props.fetchNotes) this.props.fetchNotes(); 
+      this.setState({ title: "", body: "" });
+      if (this.props.navigateToHome) this.props.navigateToHome();
+    } catch (err) {
+      alert("Gagal menambahkan catatan");
+    } finally {
+      this.setState({ submitting: false });
+    }
   };
 
   render() {
-    const { title, body } = this.state;
+    const { title, submitting } = this.state;
 
     return (
-      <form onSubmit={this.handleSubmit}>
-        <input
-          type="text"
-          placeholder="judul"
-          value={title}
-          onChange={this.handleChangeBody}
-        />
-        <button type="submit">Tambah Catatan</button>
-      </form>
+      <LanguageContext.Consumer>
+        {({ language }) => (
+          <form onSubmit={this.handleSubmit}>
+            <input
+              type="text"
+              placeholder={language === "id" ? "Judul" : "Title"}
+              value={title}
+              onChange={this.handleChangeTitle}
+              disabled={submitting}
+            />
+            <div
+              className="add-new-page__input__body"
+              data-placeholder={
+                language === "id" ? "Isi catatan..." : "Write your note..."
+              }
+              contentEditable
+              onInput={this.onInputHandler}
+              disabled={submitting}
+            />
+            <button type="submit" disabled={submitting}>
+              {submitting
+                ? language === "id"
+                  ? "Menyimpan..."
+                  : "Saving..."
+                : language === "id"
+                ? "Tambah Catatan"
+                : "Add Note"}
+            </button>
+          </form>
+        )}
+      </LanguageContext.Consumer>
     );
   }
 }
 
-export default NoteForm;
+export default NoteFormWrapper;
